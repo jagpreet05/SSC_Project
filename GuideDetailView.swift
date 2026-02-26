@@ -1,173 +1,262 @@
 import SwiftUI
+import MapKit
 
 struct GuideDetailView: View {
     let guide: Guide
     @Environment(\.dismiss) var dismiss
-    
+    @State private var selectedExperience: Experience?
+    @State private var showBookConfirm = false
+
+    private var guideExperiences: [Experience] {
+        Experience.mockExperiences.filter { $0.guideId == guide.id }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Header Image / Background
+
+                // MARK: Hero Header
                 ZStack(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: [.blue, .purple.opacity(0.8)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .frame(height: 180)
-                    
+                    Theme.heroGradient
+                        .frame(height: 200)
+
+                    // Close button
+                    HStack {
+                        Spacer()
+                        Button(action: { dismiss() }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title2)
+                                .foregroundColor(.white.opacity(0.80))
+                                .padding(18)
+                        }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+
+                    // Avatar + name
                     HStack(alignment: .bottom, spacing: 16) {
                         ZStack {
                             Circle()
                                 .fill(.white)
-                                .frame(width: 90, height: 90)
+                                .frame(width: 86, height: 86)
                                 .shadow(radius: 10)
-                            
-                            Image(systemName: "person.crop.circle.fill")
+                            Image(systemName: "person.fill")
                                 .resizable()
-                                .frame(width: 80, height: 80)
-                                .foregroundColor(.blue)
+                                .scaledToFit()
+                                .frame(width: 46, height: 46)
+                                .foregroundColor(guide.primaryCategoryColor)
                         }
-                        .offset(y: 40)
-                        
+                        .offset(y: 34)
+
                         VStack(alignment: .leading, spacing: 4) {
                             Text(guide.name)
-                                .font(.title2)
-                                .fontWeight(.bold)
+                                .font(.system(size: 22, weight: .bold))
                                 .foregroundColor(.white)
-                            
-                            HStack {
-                                Image(systemName: "star.fill")
-                                    .foregroundColor(.yellow)
-                                Text("\(guide.rating, specifier: "%.1f")")
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(.white)
-                            }
+                            Text(guide.city)
+                                .font(.subheadline)
+                                .foregroundColor(.white.opacity(0.8))
                         }
-                        .padding(.bottom, 8)
-                        .offset(y: 0)
+                        .padding(.bottom, 10)
                     }
                     .padding(.horizontal, 20)
                 }
-                
-                VStack(alignment: .leading, spacing: 24) {
-                    // Quick Stats / Info
-                    HStack {
+
+                VStack(alignment: .leading, spacing: 26) {
+
+                    // MARK: Trust Row (verified + license + reviews)
+                    HStack(spacing: 12) {
+                        if guide.verified { VerifiedBadge() }
+                        Text("Lic. \(guide.licenseNumber)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.secondary.opacity(0.1))
+                            .clipShape(Capsule())
                         Spacer()
-                        VStack {
-                            Text("Experience")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Text("5+ Years")
-                                .fontWeight(.semibold)
-                        }
-                        Spacer()
-                        Divider().frame(height: 30)
-                        Spacer()
-                        VStack {
-                            Text("Language")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Text("\(guide.languages.count) Spoken")
-                                .fontWeight(.semibold)
-                        }
-                        Spacer()
-                        Divider().frame(height: 30)
-                        Spacer()
-                        VStack {
-                            Text("Status")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Text(guide.verified ? "Verified" : "Active")
-                                .fontWeight(.semibold)
-                                .foregroundColor(guide.verified ? .green : .blue)
-                        }
-                        Spacer()
+                        StarRatingView(rating: guide.rating, reviewCount: guide.reviewCount, fontSize: 13)
+                    }
+                    .padding(.top, 48)
+
+                    // MARK: Stats Bar
+                    HStack(spacing: 0) {
+                        StatCell(value: "₹\(guide.pricePerHour)", label: "Per Hour")
+                        Divider().frame(height: 36)
+                        StatCell(value: "\(guide.languages.count)", label: "Languages")
+                        Divider().frame(height: 36)
+                        StatCell(value: "\(guide.reviewCount)+", label: "Reviews")
                     }
                     .padding()
-                    .background(Color.secondary.opacity(0.05))
-                    .cornerRadius(16)
-                    .padding(.top, 50)
-                    
-                    // Bio
+                    .background(Theme.accent.opacity(0.08))
+                    .cornerRadius(Theme.cornerRadiusSmall)
+
+                    // MARK: Bio
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("About the Guide")
-                            .font(.headline)
+                        Text("About")
+                            .font(.system(size: 17, weight: .semibold))
                         Text(guide.bio)
-                            .font(.body)
-                            .lineSpacing(4)
+                            .font(.system(size: 15))
+                            .lineSpacing(5)
                             .foregroundColor(.secondary)
                     }
-                    
-                    // Specialties Chips
+
+                    // MARK: Languages & Specialties
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Languages")
+                            .font(.system(size: 17, weight: .semibold))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(guide.languages, id: \.self) { lang in
+                                    TagView(label: lang, color: Theme.primary, filled: false)
+                                }
+                            }
+                        }
+                    }
+
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Specialties")
-                            .font(.headline)
-                        
-                        FlowLayout(spacing: 8) {
-                            ForEach(guide.specialties, id: \.self) { specialty in
-                                Text(specialty)
-                                    .font(.subheadline)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(Color.blue.opacity(0.1))
-                                    .foregroundColor(.blue)
-                                    .clipShape(Capsule())
+                            .font(.system(size: 17, weight: .semibold))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(guide.specialties, id: \.self) { spec in
+                                    TagView(label: spec, color: Color.categoryColor(for: spec), filled: true)
+                                }
                             }
                         }
                     }
-                    
-                    // Interaction Buttons
-                    HStack(spacing: 16) {
-                        Button(action: { /* Message action */ }) {
-                            HStack {
-                                Image(systemName: "message.fill")
-                                Text("Message")
+
+                    // MARK: Offered Experiences
+                    if !guideExperiences.isEmpty {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Offered Experiences")
+                                .font(.system(size: 17, weight: .semibold))
+
+                            ForEach(guideExperiences) { exp in
+                                Button(action: { selectedExperience = exp }) {
+                                    MiniExperienceRow(experience: exp)
+                                }
+                                .buttonStyle(PlainButtonStyle())
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.blue)
-                            .foregroundColor(.white)
-                            .cornerRadius(12)
-                        }
-                        
-                        Button(action: { /* Book action */ }) {
-                            HStack {
-                                Image(systemName: "calendar.badge.plus")
-                                Text("Book Now")
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.blue.opacity(0.1))
-                            .foregroundColor(.blue)
-                            .cornerRadius(12)
                         }
                     }
+
+                    // MARK: Reviews
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("What travellers say")
+                            .font(.system(size: 17, weight: .semibold))
+
+                        ForEach(Guide.mockReviews(for: guide)) { review in
+                            ReviewCard(review: review)
+                        }
+                    }
+
+                    // MARK: Action Buttons
+                    HStack(spacing: 14) {
+                        SecondaryButton("Message", icon: "message.fill") {
+                            // message action
+                        }
+                        PrimaryButton("Book Now", icon: "calendar.badge.plus") {
+                            showBookConfirm = true
+                        }
+                    }
+                    .padding(.bottom, 32)
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
             }
         }
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .topTrailing) {
-            Button(action: { dismiss() }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title)
-                    .foregroundColor(.white.opacity(0.8))
-                    .padding()
-            }
+        .sheet(item: $selectedExperience) { exp in
+            ExperienceDetailView(experience: exp, guide: guide)
+        }
+        .alert("Booking Request Sent", isPresented: $showBookConfirm) {
+            Button("Done", role: .cancel) {}
+        } message: {
+            Text("Your request has been sent to \(guide.name). They'll confirm within a few hours.")
         }
     }
 }
 
-// Helper view for chips
-struct FlowLayout<Content: View>: View {
-    let spacing: CGFloat
-    let content: () -> Content
-    
+// MARK: - Stat Cell
+struct StatCell: View {
+    let value: String
+    let label: String
     var body: some View {
-        // Simple H-stack for now, can be expanded to a true wrapping flow layout later
-        HStack(spacing: spacing) {
-            content()
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(size: 16, weight: .bold))
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
         }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Mini Experience Row
+struct MiniExperienceRow: View {
+    let experience: Experience
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(experience.category.color.opacity(0.15))
+                    .frame(width: 46, height: 46)
+                Image(systemName: experience.category.icon)
+                    .font(.system(size: 18))
+                    .foregroundColor(experience.category.color)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(experience.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.primary)
+                HStack(spacing: 8) {
+                    Text(experience.durationText)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                    Text("·")
+                        .foregroundColor(.secondary)
+                    Text("₹\(experience.pricePerPerson)/person")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Theme.accent)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+        }
+        .padding(14)
+        .background(Theme.surface)
+        .cornerRadius(Theme.cornerRadiusSmall)
+        .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+    }
+}
+
+// MARK: - Review Card
+struct ReviewCard: View {
+    let review: GuideReview
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(review.countryFlag)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(review.reviewerName)
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("\(review.country) · \(review.date)")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                StarRatingView(rating: review.rating, reviewCount: 0, fontSize: 12)
+            }
+            Text("\u{201C}\(review.comment)\u{201D}")
+                .font(.system(size: 14))
+                .foregroundColor(.secondary)
+                .lineSpacing(4)
+                .italic()
+        }
+        .padding()
+        .background(Theme.surface)
+        .cornerRadius(Theme.cornerRadiusSmall)
     }
 }

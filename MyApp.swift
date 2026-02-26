@@ -1,10 +1,21 @@
 import SwiftUI
 
 @main
-struct MyApp: App {
+struct LocalLensApp: App {
+    @AppStorage("hasOnboarded") private var hasOnboarded = false
+    @AppStorage("userRole")     private var userRole     = "tourist"
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if hasOnboarded {
+                if userRole == "guide" {
+                    GuideDashboardView()
+                } else {
+                    ContentView()
+                }
+            } else {
+                OnboardingView()
+            }
         }
     }
 }
